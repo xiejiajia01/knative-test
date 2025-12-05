@@ -1,0 +1,47 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: hello-world
+  namespace: default
+spec:
+  template:
+    metadata:
+      annotations:
+        # 自动扩缩容配置
+        autoscaling.knative.dev/minScale: "0"  # 最小副本数（0 表示可以缩容到零）
+        autoscaling.knative.dev/maxScale: "10" # 最大副本数
+        autoscaling.knative.dev/target: "100"  # 每个 Pod 的并发请求数目标值
+    spec:
+      containers:
+      - image: swr.ap-southeast-1.myhuaweicloud.com/knative-xie/hello-world:latest
+        name: hello-world
+        ports:
+        - containerPort: 8080
+          protocol: TCP
+        env:
+        - name: PORT
+          value: "8080"
+        # 健康检查配置
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 3
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 3
+          periodSeconds: 10
+        # 资源限制
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "100m"
+          limits:
+            memory: "128Mi"
+            cpu: "200m"
+      # 使用镜像拉取 Secret
+      imagePullSecrets:
+      - name: swr-secret

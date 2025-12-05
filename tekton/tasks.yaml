@@ -1,0 +1,86 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: git-clone
+  namespace: default
+spec:
+  description: |
+    从 Git 仓库克隆代码
+  params:
+    - name: url
+      description: Git 仓库 URL
+      type: string
+    - name: revision
+      description: Git 分支、标签或提交哈希
+      type: string
+      default: "main"
+  workspaces:
+    - name: output
+      description: 代码输出目录
+  steps:
+    - name: clone
+      image: gcr.io/tekton-releases/github.com/tektoncd/pipeline/cmd/git-init:latest
+      env:
+        - name: PARAM_URL
+          value: $(params.url)
+        - name: PARAM_REVISION
+          value: $(params.revision)
+        - name: WORKSPACE_OUTPUT_PATH
+          value: $(workspaces.output.path)
+      script: |
+        #!/bin/sh
+        set -eu
+        
+        echo "克隆仓库: ${PARAM_URL}"
+        echo "分支/标签: ${PARAM_REVISION}"
+        
+        git clone ${PARAM_URL} ${WORKSPACE_OUTPUT_PATH}
+        cd ${WORKSPACE_OUTPUT_PATH}
+        git checkout ${PARAM_REVISION}
+        
+        echo "克隆完成！"
+        ls -la
+---
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: build-and-push
+  namespace: default
+spec:
+  description: |
+    使用 Kaniko 构建 Docker 镜像并推送到华为云 SWR
+  params:
+    - name: image
+      description: 完整的镜像名称（包含仓库地址和标签）
+      type: string
+    - name: dockerfile
+      description: Dockerfile 路径（相对于工作空间）
+      type: string
+      default: "./Dockerfile"
+  workspaces:
+    - name: source
+      description: 源代码目录
+  steps:
+    - name: build-and-push
+      image: gcr.io/kaniko-project/executor:latest
+      env:
+        - name: DOCKER_CONFIG
+          value: /kaniko/.docker
+      command:
+        - /kaniko/executor
+      args:
+        - --dockerfile=$(params.dockerfile)
+        - --context=$(workspaces.source.path)
+        - --destination=$(params.image)
+        - --cache=true
+        - --cache-ttl=24h
+      volumeMounts:
+        - name: docker-config
+          mountPath: /kaniko/.docker
+  volumes:
+    - name: docker-config
+      secret:
+        secretName: swr-secret
+        items:
+          - key: .dockerconfigjson
+            path: config.json

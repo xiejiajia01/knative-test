@@ -1,0 +1,27 @@
+apiVersion: tekton.dev/v1beta1
+kind: PipelineRun
+metadata:
+  name: build-and-deploy-run-$(date +%s)
+  namespace: default
+spec:
+  pipelineRef:
+    name: build-and-deploy
+  params:
+    - name: git-url
+      value: "git@github.com:xiejiajia01/knative-test.git"
+    - name: git-revision
+      value: "main"
+    - name: image-name
+      value: "swr.ap-southeast-1.myhuaweicloud.com/knative-xie/hello-world"
+    - name: image-tag
+      value: "latest"
+  workspaces:
+    - name: shared-workspace
+      volumeClaimTemplate:
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 1Gi
+  serviceAccountName: tekton-build-sa

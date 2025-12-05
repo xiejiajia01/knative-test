@@ -1,0 +1,24 @@
+# 二进制文件
+hello-world
+*.exe
+
+# Go 相关
+*.mod
+*.sum
+
+# IDE 配置
+.idea
+.vscode
+*.swp
+*.swo
+
+# 临时文件
+*.log
+*.tmp
+
+# 操作系统文件
+.DS_Store
+Thumbs.db
+
+# Kubernetes 敏感信息（注意：示例配置可以提交，但生产环境不要提交 secrets）
+# k8s/secret-*.yaml

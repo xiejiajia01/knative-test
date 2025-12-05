@@ -1,0 +1,40 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hello-world-app
+  namespace: argocd
+spec:
+  # 项目名称
+  project: default
+  
+  # 源配置（Git 仓库）
+  source:
+    repoURL: git@github.com:xiejiajia01/knative-test.git
+    targetRevision: main
+    path: knative  # Knative Service 配置所在目录
+  
+  # 目标集群配置
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  
+  # 同步策略
+  syncPolicy:
+    # 自动同步配置
+    automated:
+      prune: true      # 自动删除 Git 中不存在的资源
+      selfHeal: true   # 自动修复配置漂移
+      allowEmpty: false
+    
+    # 同步选项
+    syncOptions:
+      - CreateNamespace=true  # 自动创建命名空间
+      - PruneLast=true        # 最后才删除资源
+    
+    # 重试策略
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

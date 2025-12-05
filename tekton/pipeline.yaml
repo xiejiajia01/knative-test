@@ -1,0 +1,56 @@
+apiVersion: tekton.dev/v1beta1
+kind: Pipeline
+metadata:
+  name: build-and-deploy
+  namespace: default
+spec:
+  description: |
+    完整的 CI/CD Pipeline：克隆代码 -> 构建镜像 -> 推送到 SWR
+  params:
+    - name: git-url
+      description: Git 仓库 URL
+      type: string
+      default: "git@github.com:xiejiajia01/knative-test.git"
+    - name: git-revision
+      description: Git 分支或标签
+      type: string
+      default: "main"
+    - name: image-name
+      description: 镜像名称（不含标签）
+      type: string
+      default: "swr.ap-southeast-1.myhuaweicloud.com/knative-xie/hello-world"
+    - name: image-tag
+      description: 镜像标签
+      type: string
+      default: "latest"
+  workspaces:
+    - name: shared-workspace
+      description: 共享工作空间
+  tasks:
+    # 任务 1: 克隆代码
+    - name: fetch-source
+      taskRef:
+        name: git-clone
+      params:
+        - name: url
+          value: $(params.git-url)
+        - name: revision
+          value: $(params.git-revision)
+      workspaces:
+        - name: output
+          workspace: shared-workspace
+    
+    # 任务 2: 构建并推送镜像
+    - name: build-push-image
+      taskRef:
+        name: build-and-push
+      runAfter:
+        - fetch-source
+      params:
+        - name: image
+          value: "$(params.image-name):$(params.image-tag)"
+        - name: dockerfile
+          value: "./Dockerfile"
+      workspaces:
+        - name: source
+          workspace: shared-workspace
