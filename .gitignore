@@ -3,8 +3,7 @@ hello-world
 *.exe
 
 # Go 相关
-*.mod
-*.sum
+# go.mod 和 go.sum 必须提交，不要忽略！
 
 # IDE 配置
 .idea
