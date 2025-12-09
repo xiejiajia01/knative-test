@@ -216,30 +216,89 @@ curl $url
 
 ## 第八步：测试完整 CI/CD 流程
 
+> **重要说明：** 当前配置下，代码推送**不会自动触发**镜像构建。需要手动触发 Tekton Pipeline。
+
+### 完整流程
+
 1. **修改代码**：
    ```bash
    # 编辑 main.go，例如修改欢迎消息
+   # 例如：将 "Hello World" 改为 "Hello Knative v2"
    ```
 
-2. **提交并推送**：
+2. **提交并推送到 GitHub**：
    ```bash
    git add main.go
-   git commit -m "Update welcome message"
+   git commit -m "Update: Change welcome message to v2"
    git push origin main
    ```
 
-3. **触发新的构建**（重复第四步）
+3. **手动触发 Tekton Pipeline 构建新镜像**：
+   
+   > ⚠️ **关键步骤**：推送代码后，必须手动触发 Pipeline 才能构建新镜像！
+   
+   ```powershell
+   # 使用新的 PipelineRun 名称（避免冲突）
+   $timestamp = Get-Date -Format "yyyyMMddHHmmss"
+   $content = Get-Content "tekton/pipelinerun.yaml" -Raw
+   $content = $content -replace 'name: build-and-deploy-run$', "name: build-and-deploy-run-$timestamp"
+   $content | .\kubectl.exe apply -f -
+   
+   # 监控构建进度
+   .\kubectl.exe get pipelinerun -w
+   ```
 
-4. **更新 Knative Service 镜像标签**（如果使用了新标签）：
+4. **等待镜像构建完成**（约 3-5 分钟）：
    ```bash
-   # 编辑 knative/service.yaml，更新 image 标签
-   # 然后推送到 GitHub
+   # 查看构建状态
+   .\kubectl.exe get pipelinerun
+   
+   # 查看详细日志
+   .\kubectl.exe logs -l tekton.dev/pipelineRun=build-and-deploy-run-$timestamp
+   ```
+
+5. **Knative 自动部署新镜像**：
+   
+   如果使用 `latest` 标签，Knative 需要手动触发更新：
+   ```bash
+   # 方式1：重启 Knative Service
+   .\kubectl.exe rollout restart ksvc hello-world
+   
+   # 方式2：添加注解触发更新
+   .\kubectl.exe annotate ksvc hello-world update="$(Get-Date -Format 'yyyyMMddHHmmss')" --overwrite
+   ```
+   
+   或者使用带版本号的镜像标签（推荐）：
+   ```bash
+   # 修改 knative/service.yaml，使用新标签
+   # image: swr.../hello-world:v2
+   
    git add knative/service.yaml
-   git commit -m "Update image tag"
+   git commit -m "Update image tag to v2"
    git push origin main
    ```
 
-5. **ArgoCD 会自动检测并同步**（约 3 分钟内）
+6. **ArgoCD 自动同步**（如果已配置）：
+   - ArgoCD 检测到 `knative/service.yaml` 变化
+   - 自动应用到集群（约 3 分钟内）
+   - 或手动同步：在 ArgoCD UI 点击 "Sync"
+
+### 自动化改进建议
+
+**当前限制：** 需要手动触发 Pipeline
+
+**改进方案：**
+1. **配置 GitHub Webhook + Tekton Triggers**
+   - 代码推送自动触发构建
+   - 需要额外配置 EventListener 和 TriggerBinding
+
+2. **使用 ArgoCD Image Updater**
+   - 自动检测新镜像
+   - 自动更新 Knative Service
+
+3. **使用语义化版本标签**
+   - 避免 `latest` 标签的缓存问题
+   - 例如：`v1.0.0`, `v1.0.1`
 
 ---
 

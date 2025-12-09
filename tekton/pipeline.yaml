@@ -22,7 +22,7 @@ spec:
     - name: image-tag
       description: 镜像标签
       type: string
-      default: "latest"
+      default: "knative-go"
   workspaces:
     - name: shared-workspace
       description: 共享工作空间
@@ -37,7 +37,7 @@ spec:
         - name: revision
           value: $(params.git-revision)
       workspaces:
-        - name: output
+        - name: source
           workspace: shared-workspace
     
     # 任务 2: 构建并推送镜像

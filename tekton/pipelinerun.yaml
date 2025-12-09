@@ -1,7 +1,7 @@
 apiVersion: tekton.dev/v1beta1
 kind: PipelineRun
 metadata:
-  name: build-and-deploy-run-$(date +%s)
+  name: build-and-deploy-run
   namespace: default
 spec:
   pipelineRef:
@@ -23,5 +23,6 @@ spec:
             - ReadWriteOnce
           resources:
             requests:
-              storage: 1Gi
+              storage: 10Gi
+          storageClassName: "csi-disk"
   serviceAccountName: tekton-build-sa
